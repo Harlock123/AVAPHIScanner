@@ -183,7 +183,7 @@ public sealed class DeidentifyTests
             Assert.Equal(90L, (long)cmd.ExecuteScalar()!);
         }
         foreach (var line in File.ReadLines(Path.Combine(output, "feed.jsonl")))
-            Assert.Contains((string?)JsonNode.Parse(line)!["member_id"], tokens);
+            Assert.Contains((string)JsonNode.Parse(line)!["member_id"]!, tokens);
         var note = File.ReadAllText(Path.Combine(output, "notes", "note-001.txt"));
         Assert.Contains($"Member ID: {d.Token(source[0]["member_id"])}", note);
 
@@ -246,7 +246,7 @@ public sealed class DeidentifyTests
         Assert.All(copy, m => Assert.Equal("[ADDRESS]", m["street"]));
         Assert.All(copy, m => Assert.StartsWith("ID-", m["ssn"]));
         Assert.DoesNotContain(copy, m => source.Any(s => s["last_name"] == m["last_name"]));
-        Assert.True(Verifier.Verify(output, p.Policy, inv).Clean);
+        Assert.True(Verifier.Verify(output, p.Policy, inv, cancel: TestContext.Current.CancellationToken).Clean);
     }
 
     [Fact]
@@ -297,9 +297,9 @@ public sealed class DeidentifyTests
         Assert.All(Samples.Members(output), m => Assert.Matches(@"^\d{4}$", m["enrolled_on"]));
         var note = File.ReadAllText(Path.Combine(output, "notes", "note-002.txt"));
         Assert.DoesNotMatch(@"\d{4}-\d{2}-\d{2}", note);
-        var v = Verifier.Verify(output, p.Policy, inv);
+        var v = Verifier.Verify(output, p.Policy, inv, cancel: TestContext.Current.CancellationToken);
         Assert.True(v.Clean, v.Summary + string.Join("; ", v.Leftovers.Select(l => $"{l.Where} {l.Kind} {l.Count}")));
-        Assert.Empty(v.Expected.Where(e => Kinds.IsDate(e.Key)));
+        Assert.DoesNotContain(v.Expected, e => Kinds.IsDate(e.Key));
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public sealed class DeidentifyTests
     {
         var (p, inv, root) = Scanned(p => p.Policy.DateMode = DateMode.Shift);
         var output = Write(p, inv, root);
-        var clean = Verifier.Verify(output, p.Policy, inv);
+        var clean = Verifier.Verify(output, p.Policy, inv, cancel: TestContext.Current.CancellationToken);
         Assert.True(clean.Clean, clean.Summary + string.Join("; ", clean.Leftovers.Select(l => $"{l.Where} {l.Kind} {l.Count}")));
         Assert.True(clean.Before[PhiKind.Ssn] >= 40);
         Assert.True(clean.Expected.GetValueOrDefault(PhiKind.Date) > 0);   // shifted dates: kept by the policy
@@ -315,13 +315,13 @@ public sealed class DeidentifyTests
         // The person (wrongly) says the last names aren't PHI: the copy keeps them, and verify finds them.
         p.Overrides[inv.Find("members.csv › last_name").Key] = new ColumnOverride { IsPhi = false };
         var leaky = Write(p, inv, root, "leaky");
-        var v = Verifier.Verify(leaky, p.Policy, inv);
+        var v = Verifier.Verify(leaky, p.Policy, inv, cancel: TestContext.Current.CancellationToken);
         Assert.False(v.Clean);
         Assert.Contains(v.Leftovers, l => l.Where == "members.csv › last_name" && l.Kind == PhiKind.Name && l.Why.Contains("original"));
         Assert.All(v.Leftovers.SelectMany(l => l.Examples), e => Assert.Contains("*", e));
 
         // Checked against Safe Harbor's own date rule, shifted dates count as left.
-        var strict = Verifier.Verify(output, new Policy { DateMode = DateMode.Year }, inv);
+        var strict = Verifier.Verify(output, new Policy { DateMode = DateMode.Year }, inv, cancel: TestContext.Current.CancellationToken);
         Assert.Contains(strict.Leftovers, l => Kinds.IsDate(l.Kind));
     }
 
@@ -329,10 +329,10 @@ public sealed class DeidentifyTests
     public void The_copy_never_goes_into_a_source_folder_or_over_a_file()
     {
         var (p, inv, root) = Scanned();
-        Assert.Throws<IOException>(() => DeidentifyRun.Run(p, inv, root, Path.Combine(root, "samples"), Samples.Key));
-        Assert.Throws<IOException>(() => DeidentifyRun.Run(p, inv, root, Path.Combine(root, "samples", "out"), Samples.Key));
+        Assert.Throws<IOException>(() => DeidentifyRun.Run(p, inv, root, Path.Combine(root, "samples"), Samples.Key, cancel: TestContext.Current.CancellationToken));
+        Assert.Throws<IOException>(() => DeidentifyRun.Run(p, inv, root, Path.Combine(root, "samples", "out"), Samples.Key, cancel: TestContext.Current.CancellationToken));
         var output = Write(p, inv, root);
-        var again = DeidentifyRun.Run(p, inv, root, output, Samples.Key);
+        var again = DeidentifyRun.Run(p, inv, root, output, Samples.Key, cancel: TestContext.Current.CancellationToken);
         Assert.NotEmpty(again.Problems);
         Assert.Contains(again.Problems, x => x.Contains("exists"));
         // The sources are as they were.

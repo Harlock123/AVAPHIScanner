@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- AVA PHI Scanner's icon: a page of records with its identifiers blacked out (redaction bars between the lines
+       of ordinary text left as they are), guarded by an amber shield that carries a bar of its own.
+       The source of AppIcon.ico, AppIcon.png and AppIcon.icns (with AppIcon-small.svg for the smallest sizes):
+       run make-icons.sh beside it after changing it. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2433"/>
+      <stop offset="1" stop-color="#15121b"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc04d"/>
+      <stop offset="1" stop-color="#ef8f1f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="40" fill="url(#bg)"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="38.5" fill="none" stroke="#463d54" stroke-width="3"/>
+  <!-- the page, its corner folded -->
+  <path d="M52 36 H148 L188 76 V214 a8 8 0 0 1 -8 8 H52 a8 8 0 0 1 -8 -8 V44 a8 8 0 0 1 8 -8 Z" fill="#eef0f5"/>
+  <path d="M148 36 V68 a8 8 0 0 0 8 8 H188 Z" fill="#b9bfcc"/>
+  <!-- text left as it is -->
+  <g fill="#9aa3b5">
+    <rect x="64" y="60"  width="64" height="12" rx="4"/>
+    <rect x="64" y="110" width="40" height="12" rx="4"/>
+    <rect x="64" y="160" width="56" height="12" rx="4"/>
+    <rect x="64" y="186" width="36" height="12" rx="4"/>
+  </g>
+  <!-- redacted identifiers -->
+  <g fill="#17141d">
+    <rect x="64"  y="82"  width="104" height="18" rx="3"/>
+    <rect x="112" y="107" width="56"  height="18" rx="3"/>
+    <rect x="64"  y="132" width="88"  height="18" rx="3"/>
+  </g>
+  <!-- the shield -->
+  <path d="M184 126 L230 142 V174 C230 202 210 220 184 232 C158 220 138 202 138 174 V142 Z"
+        fill="url(#shield)" stroke="#15121b" stroke-width="7" stroke-linejoin="round"/>
+  <rect x="160" y="168" width="48" height="16" rx="3" fill="#17141d"/>
+</svg>

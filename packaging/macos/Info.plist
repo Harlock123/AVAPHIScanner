@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The macOS app bundle's description. The build (.github/workflows/build.yml) fills in the version (AVAPHIScanner.csproj's
+     Version) and the build number (the CI run's) and puts it in AVAPHIScanner.app/Contents with the icon
+     (Resources/AppIcon.icns). -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>AVAPHIScanner</string>
+  <key>CFBundleDisplayName</key>
+  <string>AVA PHI Scanner</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.harlock123.avaphiscanner</string>
+  <key>CFBundleExecutable</key>
+  <string>AVAPHIScanner</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>__VERSION__</string>
+  <key>CFBundleVersion</key>
+  <string>__BUILD__</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.medical</string>
+</dict>
+</plist>

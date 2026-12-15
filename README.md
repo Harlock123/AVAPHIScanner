@@ -27,8 +27,16 @@ the window. **Agents never see a raw value**: everything they are sent is masked
 ## Download
 
 Builds for Windows, macOS and Linux (Intel/AMD and ARM) are on the
-[latest release](https://github.com/Harlock123/AVAPHIScanner/releases/tag/latest). Unzip or untar and run
-`AVAPHIScanner` (`AVAPHIScanner.exe` on Windows); nothing else needs installing.
+[latest release](https://github.com/Harlock123/AVAPHIScanner/releases/tag/latest); nothing else needs installing.
+Unzip or untar, then:
+
+- **Windows:** run `AVAPHIScanner.exe`.
+- **macOS:** open `AVAPHIScanner.app` (drag it to Applications if you like). It isn't signed with a developer
+  certificate, so the first time, right-click it and choose *Open*. The program itself, for the
+  [command line](#command-line) and `--mcp`, is `AVAPHIScanner.app/Contents/MacOS/AVAPHIScanner`.
+- **Linux:** run `./AVAPHIScanner`. To put it in the app launcher (Omarchy's included) with its icon, run
+  `./AVAPHIScanner install-desktop` once; again if you move it, and `./AVAPHIScanner uninstall-desktop` takes it out.
+  It writes `~/.local/share/applications/avaphiscanner.desktop` and the icon, and needs no root.
 
 ## What it reads
 
@@ -227,7 +235,15 @@ dotnet build
 
 ```bash
 dotnet run --project AVAPHIScanner
+dotnet run --project AVAPHIScanner -- install-desktop     # Linux: the app launcher entry (uninstall-desktop removes it)
 ```
+
+**The icon** (the app's own): a page of records with its identifiers blacked out by redaction bars, guarded by an amber
+shield. It is drawn in `AVAPHIScanner/Assets/Icon/AppIcon.svg` (and `AppIcon-small.svg`, simpler, on a pixel grid for
+16 to 24 px); `make-icons.sh` beside them renders `AppIcon.ico` (the Windows .exe's `ApplicationIcon`, and every
+window's icon by `App.axaml`'s style), `AppIcon.png` (the Linux desktop entry's) and `AppIcon.icns` (the macOS app
+bundle's). The build puts the macOS program in `AVAPHIScanner.app` with the icon and `packaging/macos/Info.plist`, on
+Linux like everything else: the SDK has already signed the program ad hoc, which is all Apple silicon asks.
 
 ## Testing
 
@@ -258,6 +274,8 @@ AVAPHIScanner/
 ├── MainWindow.axaml/.cs        — the window: sources, policy, inventory, risk, findings, the copy, decisions
 ├── MainWindow.Agents.cs        — the AI menu, the chat's place, Connect an Agent, Database Connections
 ├── Program.cs                  — the window, the command line (--scan, --deidentify, --verify) or the MCP server (--mcp)
+├── DesktopEntry.cs             — install-desktop / uninstall-desktop: the Linux app launcher entry
+├── Assets/Icon/                — the icon (SVG sources, make-icons.sh, and the .ico, .png and .icns it makes)
 ├── Core/
 │   ├── Kinds.cs                — the kinds, actions and policies, and what each policy does with each kind
 │   ├── Lists.cs, Resources/    — the bundled name lists, cities, restricted ZIP areas and ordinary words
@@ -275,6 +293,7 @@ AVAPHIScanner/
 │   └── CommandLine.cs          — the command line
 └── Agents/                     — the AI Chat (Chat/, ChatPanel.cs) and the MCP server (Mcp/)
 tests/AVAPHIScanner.Tests/      — the detectors, de-identification, the command line, and the agent tests (Agents/)
+packaging/macos/Info.plist      — the macOS app bundle's description
 samples/                        — made-up members, claims, notes, a feed and a clinic database, and the script that makes them
 Screenshots/                    — the README's pictures
 ```

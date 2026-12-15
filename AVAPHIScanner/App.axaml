@@ -6,5 +6,9 @@
 
     <Application.Styles>
         <FluentTheme />
+        <!-- Every window (the main one, the chat's, every dialog) wears the app's icon, so a new one does too. -->
+        <Style Selector=":is(Window)">
+            <Setter Property="Icon" Value="/Assets/Icon/AppIcon.ico" />
+        </Style>
     </Application.Styles>
 </Application>

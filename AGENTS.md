@@ -20,6 +20,7 @@ dotnet run --project AVAPHIScanner               # the window
 dotnet run --project AVAPHIScanner -- --scan samples --report /tmp/r.html
 dotnet run --project AVAPHIScanner -- --deidentify samples --key-file /tmp/k.key --out /tmp/copy
 dotnet run --project AVAPHIScanner -- --mcp --root .      # the MCP server on stdio, no window (--attach: the open window)
+dotnet run --project AVAPHIScanner -- install-desktop     # Linux: the app launcher entry (uninstall-desktop)
 APS_SHOTS=$PWD/Screenshots dotnet test --filter Screenshots                                   # the README's pictures
 APS_LIVE_SERVER=http://localhost:11434 APS_LIVE_MODEL=qwen3:1.7b dotnet test --filter LiveModelTests   # a real model
 cd samples && dotnet run make-samples.cs         # make the sample data again (fixed seed)
@@ -103,6 +104,13 @@ cd samples && dotnet run make-samples.cs         # make the sample data again (f
   and pipes of their own.
 - **Don't name a Window method `Show()`**: it hides `Window.Show` and breaks the headless tests. Raise a new
   `KeyEventArgs` for each key press in a test (a handled one is skipped).
+- **The icon** is drawn in `AVAPHIScanner/Assets/Icon/AppIcon.svg` (and `AppIcon-small.svg` for 16 to 24 px); run
+  `Assets/Icon/make-icons.sh` after changing either and commit the `.ico`, `.png` and `.icns` it writes. Every window
+  gets the icon from a style in `App.axaml`, so new windows (and dialogs made with `new Window`) need nothing. On macOS
+  the build (`build.yml`, on Linux, no codesign: the SDK signs ad hoc) puts everything published in
+  `AVAPHIScanner.app/Contents/MacOS` with `AppIcon.icns` and `packaging/macos/Info.plist`. On Linux,
+  `AVAPHIScanner install-desktop` (`DesktopEntry.cs`, run by `Program` before anything else) writes a desktop entry
+  whose `StartupWMClass` is the window's X11 class, the assembly name `AVAPHIScanner`.
 - **Made-up data only.** Samples come from `make-samples.cs`: fictional phone range, example.com, TEST-NET addresses,
   names that aren't on the pseudonym lists. Keep it that way.
 

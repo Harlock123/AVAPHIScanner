@@ -11,11 +11,14 @@ public static class CommandLine
         AVAPHIScanner --deidentify SOURCE --out FOLDER --key-file FILE [--policy safe-harbor|limited-data-set|custom]
                       [--dates year|shift] [--project FILE.phiscan] [--db-output csv|sqlite] [--overwrite] [--report FILE]
         AVAPHIScanner --verify COPY [--against SOURCE] [--policy …] [--dates year|shift] [--report FILE]
+        AVAPHIScanner install-desktop | uninstall-desktop
 
           SOURCE is a file, a folder (read through sub-folders), a project (.phiscan, with its sources, decisions and
           policy), or a database: sqlite:PATH, sqlserver:"CONNECTION STRING" or postgres:"CONNECTION STRING".
           --key-file  The key tokens and date shifts are made with. A new one is made if the file doesn't exist: keep
                       it, and never send it with the copy. The same key gives the same tokens next time.
+          install-desktop  Linux: puts the scanner in the app launcher with its icon (again after moving it);
+                      uninstall-desktop takes it out.
           Exit codes: 0 done (and, for --deidentify and --verify, the copy is clean); 1 something was left in the
           copy or a file failed; 2 bad arguments.
         """;
