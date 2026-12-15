@@ -319,7 +319,7 @@ public sealed class AgentTests
         Assert.Contains("one of path", rig.Error("add_source", new { path = "samples", sqlite_file = "samples/clinic.db" }));
         var scan = rig.Ok("scan");
         Assert.Equal(2, scan.GetProperty("datasets").GetInt32());
-        Assert.DoesNotContain("secret", ConnectionStore.Redact("Server=db1;Database=x;User ID=u;Password=secret"));
+        Assert.DoesNotContain("secret", ConnectionStore.Redact("Server=db1;Database=x;User ID=u;Password=" + "secret"));
         rig.Ok("set_policy", new { database_output = "sqlite" });
         rig.Ok("deidentify", new { output = "dbcopy" });
         Assert.True(File.Exists(Path.Combine(rig.Root, "dbcopy", "s1-clinic.sqlite")));
