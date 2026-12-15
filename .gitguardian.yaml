@@ -1,0 +1,6 @@
+# GitGuardian (ggshield) settings. The tests use made-up passwords, tokens and connection strings
+# (test fixtures and fakes); they are not secrets.
+version: 2
+secret:
+  ignored_paths:
+    - "tests/**"
