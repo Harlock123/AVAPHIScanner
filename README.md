@@ -31,8 +31,11 @@ Builds for Windows, macOS and Linux (Intel/AMD and ARM) are on the
 Unzip or untar, then:
 
 - **Windows:** run `AVAPHIScanner.exe`.
-- **macOS:** open `AVAPHIScanner.app` (drag it to Applications if you like). It isn't signed with a developer
-  certificate, so the first time, right-click it and choose *Open*. The program itself, for the
+- **macOS:** open `AVAPHIScanner.app` (drag it to Applications if you like). It isn't signed with an Apple developer
+  ID, so the first time macOS won't open it: choose **Done**, then in **System Settings › Privacy & Security** scroll
+  down to the note about AVAPHIScanner and click **Open Anyway**. If macOS says instead that the app "is damaged", it
+  isn't: run `xattr -dr com.apple.quarantine AVAPHIScanner.app` once in Terminal, in the folder it is in. The program
+  itself, for the
   [command line](#command-line) and `--mcp`, is `AVAPHIScanner.app/Contents/MacOS/AVAPHIScanner`.
 - **Linux:** run `./AVAPHIScanner`. To put it in the app launcher (Omarchy's included) with its icon, run
   `./AVAPHIScanner install-desktop` once; again if you move it, and `./AVAPHIScanner uninstall-desktop` takes it out.
@@ -242,8 +245,10 @@ dotnet run --project AVAPHIScanner -- install-desktop     # Linux: the app launc
 shield. It is drawn in `AVAPHIScanner/Assets/Icon/AppIcon.svg` (and `AppIcon-small.svg`, simpler, on a pixel grid for
 16 to 24 px); `make-icons.sh` beside them renders `AppIcon.ico` (the Windows .exe's `ApplicationIcon`, and every
 window's icon by `App.axaml`'s style), `AppIcon.png` (the Linux desktop entry's) and `AppIcon.icns` (the macOS app
-bundle's). The build puts the macOS program in `AVAPHIScanner.app` with the icon and `packaging/macos/Info.plist`, on
-Linux like everything else: the SDK has already signed the program ad hoc, which is all Apple silicon asks.
+bundle's). The macOS builds are made on a Mac, which puts the program in `AVAPHIScanner.app` with the icon and
+`packaging/macos/Info.plist` and seals the bundle with an ad hoc signature.
+
+`AVAPHIScanner --version` (or `-v`) prints the name and version and opens no window.
 
 ## Testing
 
@@ -294,6 +299,8 @@ AVAPHIScanner/
 └── Agents/                     — the AI Chat (Chat/, ChatPanel.cs) and the MCP server (Mcp/)
 tests/AVAPHIScanner.Tests/      — the detectors, de-identification, the command line, and the agent tests (Agents/)
 packaging/macos/Info.plist      — the macOS app bundle's description
+packaging/release-install.md    — the start of every tagged release's notes (how to install)
+tools/                          — CI checks: one self-extracting file, and the .exe's icon
 samples/                        — made-up members, claims, notes, a feed and a clinic database, and the script that makes them
 Screenshots/                    — the README's pictures
 ```

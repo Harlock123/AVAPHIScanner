@@ -1,6 +1,10 @@
-# Every push: build and test, then publish AVAPHIScanner as a self-contained single-file program for
-# Windows, macOS and Linux on Intel/AMD and ARM. The builds are attached to the workflow run; pushes to the
-# default branch also refresh the "latest" pre-release, and a v* tag (e.g. v0.1.0) makes a proper release.
+# Every push: build and test, then publish AVAPHIScanner as a self-contained single-file program for Windows, macOS
+# and Linux on Intel/AMD and ARM. Pushes to the default branch refresh the "latest" pre-release, and a v* tag (e.g.
+# v1.3.0) makes a proper release. The macOS builds are made on a Mac (Apple silicon), so Apple's own codesign can
+# seal the app bundle and the arm64 one can be started there; the rest on Linux.
+#
+# Each build job attaches its own file to the release: Actions artifacts are kept only a day and are not needed
+# (the account's artifact storage is full).
 name: Build
 
 on:
@@ -22,6 +26,7 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  RELEASING: ${{ github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   build:
@@ -30,16 +35,32 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
       - name: Build
         run: dotnet build AVAPHIScanner.sln -c Release
       - name: Test
         # Every test runs here: SQLite and the files need no server; no real model, key or setting is used.
         run: dotnet test AVAPHIScanner.sln -c Release --no-build
+      - name: Make sure the release exists
+        if: env.RELEASING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # How to install, then GitHub's changelog.
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+              retry gh release create "$GITHUB_REF_NAME" --verify-tag --title "AVAPHIScanner $GITHUB_REF_NAME" \
+                --notes-file packaging/release-install.md --generate-notes
+          else
+            gh release view latest >/dev/null 2>&1 ||
+              retry gh release create latest --prerelease --target "$GITHUB_SHA" --title "Latest build (main)" --notes "Built automatically from main."
+          fi
 
   publish:
     needs: build
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    runs-on: ${{ startsWith(matrix.rid, 'osx-') && 'macos-15' || 'ubuntu-24.04' }}  # pinned: ubuntu-latest moves to 26 on 2026-10-19
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +77,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
       - name: Publish ${{ matrix.rid }}
         # IncludeAllContentForSelfExtract bundles any content files too; AppContext.BaseDirectory then
         # points at the extraction folder, so they are found wherever the program is started from.
@@ -69,11 +90,33 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -o publish/${{ matrix.rid }}
+      - name: Check it is one file, with Skia inside, and the .exe has its icon
+        shell: bash
+        run: |
+          case "${{ matrix.rid }}" in
+            win-*)   program=AVAPHIScanner.exe; libs="libSkiaSharp.dll libHarfBuzzSharp.dll" ;;
+            linux-*) program=AVAPHIScanner;     libs="libSkiaSharp.so libHarfBuzzSharp.so" ;;
+            osx-*)   program=AVAPHIScanner;     libs="libSkiaSharp.dylib libHarfBuzzSharp.dylib libAvaloniaNative.dylib" ;;
+          esac
+          rm -f publish/${{ matrix.rid }}/*.pdb
+          python3 tools/check_single_file.py "publish/${{ matrix.rid }}/$program" $libs
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            pip3 install --quiet pefile 2>/dev/null || pip3 install --quiet --break-system-packages pefile
+            python3 tools/check_exe_icon.py "publish/${{ matrix.rid }}/$program"
+          fi
+      - name: Check it starts
+        if: matrix.rid == 'linux-x64'
+        run: |
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AVAPHIScanner/AVAPHIScanner.csproj)"
+          out="$(publish/linux-x64/AVAPHIScanner --version)"
+          echo "$out"
+          [[ "$out" == "AVAPHIScanner $version" ]]
       - name: Package
         # Windows gets a zip; everything else a tar.gz, which keeps the executable bit. On macOS the program goes in
-        # an app bundle, AVAPHIScanner.app, with its icon, so Finder and the Dock show it and it opens without a
-        # Terminal window; everything published goes in Contents/MacOS. All made on Linux: the SDK has already
-        # signed the program ad hoc, which is what Apple silicon needs to run it, and the bundle needs nothing more.
+        # an app bundle, AVAPHIScanner.app, with its icon, so Finder and the Dock show it and it opens without a Terminal
+        # window; the README and licence go beside the app. The SDK signs the program alone; codesign then signs the
+        # whole bundle (ad hoc: there's no developer ID), which seals Info.plist and the icon into the signature.
+        shell: bash
         run: |
           mkdir -p artifacts
           name="AVAPHIScanner-${{ matrix.rid }}"
@@ -83,61 +126,72 @@ jobs:
           if [[ "${{ matrix.rid }}" == osx-* ]]; then
             app=AVAPHIScanner.app
             mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-            find . -mindepth 1 -maxdepth 1 ! -name "$app" -exec mv {} "$app/Contents/MacOS/" \;
+            mv AVAPHIScanner "$app/Contents/MacOS/AVAPHIScanner"
             chmod +x "$app/Contents/MacOS/AVAPHIScanner"
             cp "$repo/AVAPHIScanner/Assets/Icon/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
-            sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/${{ github.run_number }}/g" \
-              "$repo/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
+            sed "s/__VERSION__/$version/g" "$repo/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
             python3 -c "import plistlib, sys; plistlib.load(open(sys.argv[1], 'rb'))" "$app/Contents/Info.plist"
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|Signature|Sealed Resources)'
+            # The arm64 one runs here (the runner is Apple silicon): it must start and print its version.
+            if [[ "${{ matrix.rid }}" == osx-arm64 ]]; then
+              out="$("$app/Contents/MacOS/AVAPHIScanner" --version)"
+              echo "$out"
+              [[ "$out" == "AVAPHIScanner $version" ]]
+            fi
           fi
           cp "$repo/README.md" .
           if [ -f "$repo/LICENSE" ]; then cp "$repo/LICENSE" .; fi
           if [[ "${{ matrix.rid }}" == win-* ]]; then
             zip -9 -r "../../artifacts/$name.zip" .
           elif [[ "${{ matrix.rid }}" == osx-* ]]; then
-            tar -czf "../../artifacts/$name.tar.gz" .
+            # COPYFILE_DISABLE: no ._ AppleDouble files for the Mac's extended attributes.
+            COPYFILE_DISABLE=1 tar -czf "../../artifacts/$name.tar.gz" .
           else
             chmod +x AVAPHIScanner
             tar -czf "../../artifacts/$name.tar.gz" .
           fi
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # the account's artifact storage is full; the release below doesn't need it
         with:
-          # Uploaded as-is (no zip around the zip/tar.gz): the artifact is named after the file.
           path: artifacts/AVAPHIScanner-${{ matrix.rid }}.*
           archive: false
+          retention-days: 1
           if-no-files-found: error
-
-  release:
-    needs: publish
-    if: github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.ref_type == 'tag')
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: artifacts
-          merge-multiple: true
-          # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
-          skip-decompress: true
-      - name: Release
+      - name: Add it to the release
+        if: env.RELEASING == 'true'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAPHIScanner.exe; on macOS open AVAPHIScanner.app (the first time, right-click it and choose Open); on Linux run ./AVAPHIScanner, and ./AVAPHIScanner install-desktop to add it to the app launcher."
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAPHIScanner $GITHUB_REF_NAME" --generate-notes
-          elif gh release view latest >/dev/null 2>&1; then
-            # A rolling pre-release of the newest main build, updated in place and never deleted: replace the
-            # files first (the old release stays usable if this fails), then move the tag, then the notes.
-            retry gh release upload latest artifacts/* --clobber
-            retry gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
-            retry gh release edit latest --prerelease --target "$GITHUB_SHA" --title "Latest build (main)" --notes "$notes"
-          else
-            retry gh release create latest artifacts/* --prerelease --target "$GITHUB_SHA" \
-              --title "Latest build (main)" --notes "$notes"
-          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then release="$GITHUB_REF_NAME"; else release=latest; fi
+          retry gh release upload "$release" artifacts/AVAPHIScanner-${{ matrix.rid }}.* --clobber
+
+  release:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    steps:
+      - name: Point "latest" at this build
+        # Every file was replaced by the publish jobs (the old release stays usable if one fails); now move the
+        # tag, then the notes.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAPHIScanner.exe; on macOS, open AVAPHIScanner.app; the first time macOS won't open it (it isn't signed with an Apple developer ID), so click Open Anyway in System Settings, Privacy & Security (if it says the app is damaged instead, run xattr -dr com.apple.quarantine AVAPHIScanner.app in Terminal once, in the folder you unpacked it to); on Linux run ./AVAPHIScanner, and ./AVAPHIScanner install-desktop to add it to the app launcher."
+          retry gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
+          retry gh release edit latest --prerelease --target "$GITHUB_SHA" --title "Latest build (main)" --notes "$notes"
+
+  site:
+    needs: publish
+    if: github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    steps:
       - name: Refresh the portfolio site
         # Asks Harlock123.github.io to rebuild now, so harlock123.com and harlock123.github.io offer this build
         # straight away instead of at their daily rebuild. Never fails the release.

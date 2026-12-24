@@ -106,9 +106,12 @@ cd samples && dotnet run make-samples.cs         # make the sample data again (f
   `KeyEventArgs` for each key press in a test (a handled one is skipped).
 - **The icon** is drawn in `AVAPHIScanner/Assets/Icon/AppIcon.svg` (and `AppIcon-small.svg` for 16 to 24 px); run
   `Assets/Icon/make-icons.sh` after changing either and commit the `.ico`, `.png` and `.icns` it writes. Every window
-  gets the icon from a style in `App.axaml`, so new windows (and dialogs made with `new Window`) need nothing. On macOS
-  the build (`build.yml`, on Linux, no codesign: the SDK signs ad hoc) puts everything published in
-  `AVAPHIScanner.app/Contents/MacOS` with `AppIcon.icns` and `packaging/macos/Info.plist`. On Linux,
+  gets the icon from a style in `App.axaml`, so new windows (and dialogs made with `new Window`) need nothing. The
+  macOS builds are made on a `macos-15` runner: `build.yml` puts the program in `AVAPHIScanner.app/Contents/MacOS` with
+  `AppIcon.icns` and `packaging/macos/Info.plist` (`__VERSION__` filled in from the csproj's `<Version>`), seals the
+  bundle with an ad hoc `codesign`, and starts the arm64 one with `--version`. CI checks every Windows `.exe` embeds
+  the icon (`tools/check_exe_icon.py`) and every program is one self-extracting file (`tools/check_single_file.py`);
+  keep both. `--version`/`-v` prints `AVAPHIScanner <version>` with no window. On Linux,
   `AVAPHIScanner install-desktop` (`DesktopEntry.cs`, run by `Program` before anything else) writes a desktop entry
   whose `StartupWMClass` is the window's X11 class, the assembly name `AVAPHIScanner`.
 - **Made-up data only.** Samples come from `make-samples.cs`: fictional phone range, example.com, TEST-NET addresses,
@@ -119,3 +122,6 @@ cd samples && dotnet run make-samples.cs         # make the sample data again (f
 - Run `dotnet test` (it takes seconds) and the screenshot test if the window changed; look at the pictures.
 - Scan the samples, de-identify them, and open the copy: the joins, the totals and the notes.
 - Update `README.md` (what it finds, the policies, the tools) to match.
+- Pushes to `main` publish builds to the rolling `latest` pre-release; a `v*` tag makes a proper release, its notes
+  starting with `packaging/release-install.md`. Each build job attaches its own file to the release (no Actions
+  artifacts: the account's artifact storage is full).
